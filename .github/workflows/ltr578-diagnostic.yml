@@ -1,0 +1,34 @@
+name: Build LTR578 diagnostic
+on:
+  push:
+    branches: [test/ltr578-diagnostic]
+    paths:
+      - 'tools/ltr578diag.c'
+      - '.github/workflows/ltr578-diagnostic.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: android-actions/setup-android@v4
+      - name: Install Android NDK
+        run: sdkmanager "ndk;28.2.13676358"
+      - name: Build ARM and ARM64
+        run: |
+          set -eu
+          bin="$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          mkdir -p dist/ltr578diag
+          for target in armv7a-linux-androideabi26 aarch64-linux-android26; do
+            "$bin/$target-clang" -std=gnu11 -Wall -Wextra -Werror -O2 tools/ltr578diag.c -o "dist/ltr578diag/ltr578diag-$target"
+          done
+          cp tools/ltr578diag.c dist/ltr578diag/
+          cd dist/ltr578diag
+          sha256sum ltr578diag-* > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ltr578diag
+          path: dist/ltr578diag/
+          if-no-files-found: error
